@@ -6,15 +6,18 @@ import secrets
 
 app = Flask(__name__)
 
-# Session security
+# Flask session security
 app.secret_key = os.environ.get(
     "FLASK_SECRET_KEY",
     secrets.token_hex(32)
 )
 
-# Ollama configuration
-OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
-MODEL = "llama3.2:3b"
+# Groq cloud AI configuration
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL = os.environ.get(
+    "GROQ_MODEL",
+    "openai/gpt-oss-20b"
+)
 
 
 @app.route("/")
@@ -25,6 +28,13 @@ def home():
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
+
+    api_key = os.environ.get("GROQ_API_KEY")
+
+    if not api_key:
+        return jsonify({
+            "error": "AI service is not configured yet."
+        }), 503
 
     data = request.get_json(silent=True) or {}
     message = str(data.get("message", "")).strip()
@@ -55,7 +65,6 @@ def chat():
         }
     ]
 
-    # Add recent conversation history
     for item in history[-6:]:
         messages.append({
             "role": "user",
@@ -72,28 +81,32 @@ def chat():
         "content": message
     })
 
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": messages,
+        "max_completion_tokens": 500
+    }
+
     try:
         response = requests.post(
-            OLLAMA_URL,
-            json={
-                "model": MODEL,
-                "messages": messages,
-                "stream": False,
-                "options": {
-                    "num_predict": 150,
-                    "num_ctx": 1024,
-                    "temperature": 0.5,
-                    "num_thread": 4
-                },
-                "keep_alive": "10m"
-            },
-            timeout=180
+            GROQ_URL,
+            headers=headers,
+            json=payload,
+            timeout=90
         )
 
         response.raise_for_status()
 
         result = response.json()
-        reply = result["message"]["content"]
+        reply = result["choices"][0]["message"]["content"]
+
+        if not reply:
+            raise ValueError("Empty AI response")
 
         history.append({
             "message": message,
@@ -106,27 +119,41 @@ def chat():
             "reply": reply
         })
 
-    except requests.exceptions.ConnectionError:
-        return jsonify({
-            "error": "Ollama is not running. Please start Ollama."
-        }), 503
-
     except requests.exceptions.Timeout:
         return jsonify({
-            "error": "The AI model is taking too long. Please try again."
+            "error": "The AI service took too long. Please try again."
         }), 504
 
+    except requests.exceptions.HTTPError as error:
+        status = error.response.status_code
+
+        print("Groq API error:", status)
+
+        if status == 401:
+            return jsonify({
+                "error": "AI service authentication failed."
+            }), 502
+
+        if status == 429:
+            return jsonify({
+                "error": "AI service limit reached. Please try later."
+            }), 429
+
+        return jsonify({
+            "error": "The AI service could not process your request."
+        }), 502
+
     except requests.exceptions.RequestException as error:
-        print("Ollama error:", error)
+        print("Groq connection error:", error)
 
         return jsonify({
-            "error": "Unable to contact the AI model."
-        }), 500
+            "error": "Unable to contact the AI service."
+        }), 502
 
-    except (KeyError, ValueError):
+    except (KeyError, ValueError, IndexError):
         return jsonify({
-            "error": "Unexpected response from the AI model."
-        }), 500
+            "error": "Unexpected response from the AI service."
+        }), 502
 
 
 @app.route("/api/clear", methods=["POST"])
@@ -141,7 +168,7 @@ def clear_chat():
 
 if __name__ == "__main__":
     app.run(
-        host="127.0.0.1",
-        port=5000,
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
         debug=False
     )
