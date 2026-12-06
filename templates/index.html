@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Smart Assistant</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <header class="header">
+        <div class="logo">✦ AI Assistant</div>
+        <span class="status">● Online</span>
+    </header>
+
+    <main class="chat-section">
+
+        <div class="welcome">
+            <div class="robot">✦</div>
+            <h1>How can I help you today?</h1>
+            <p>Ask me anything about AI, programming and technology.</p>
+        </div>
+
+        <div id="chatMessages" class="chat-messages"
+             aria-live="polite"></div>
+
+        <div id="typing" class="typing hidden">
+            Assistant is thinking...
+        </div>
+
+        <div class="suggestions">
+            <button onclick="askQuestion('What is Artificial Intelligence?')">
+                What is AI?
+            </button>
+
+            <button onclick="askQuestion('Explain Python')">
+                Explain Python
+            </button>
+
+            <button onclick="askQuestion('What is Flask?')">
+                What is Flask?
+            </button>
+        </div>
+
+        <div class="input-area">
+            <input
+                type="text"
+                id="userInput"
+                placeholder="Type your message here..."
+                maxlength="1000"
+                autocomplete="off"
+            >
+
+            <button id="sendButton" onclick="sendMessage()">
+                Send ➤
+            </button>
+        </div>
+
+        <div class="bottom-actions">
+            <button onclick="clearChat()">Clear Conversation</button>
+        </div>
+
+    </main>
+
+    <footer>
+        AI Smart Assistant | Academic Project
+    </footer>
+
+</div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>
